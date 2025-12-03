@@ -378,39 +378,55 @@ class PPOAgent:
         """
         Atualização simplificada da política usando policy gradient.
         
-        Nota: Implementação didática. Para produção, usar PyTorch/TensorFlow.
+        Nota: Esta é uma implementação didática simplificada. Para produção,
+        use PyTorch ou TensorFlow que fornecem autograd completo.
+        
+        A atualização aproxima: θ += α * advantage * ∇_θ log π(a|s)
+        onde ∇_θ log π(a|s) = ∇_θ log softmax(logits)[a]
         """
-        # Forward
+        # Forward para obter probabilidades
         probs = self.policy.forward(states)
         
         # Garante que probs seja 2D
         if probs.ndim == 1:
             probs = probs.reshape(1, -1)
         
-        # Gradiente aproximado para policy gradient
-        # ∇J ≈ ∑ advantage * ∇log π(a|s)
+        # Atualização aproximada usando gradiente de log-probabilidade
+        # Para softmax: ∂log(p_a)/∂logit_i = 1(i=a) - p_i
         for i in range(len(states)):
-            grad = np.zeros(self.action_dim)
-            grad[actions[i]] = advantages[i] / (probs[i, actions[i]] + 1e-10)
+            # Gradiente do log softmax em relação aos logits
+            grad_logits = -probs[i].copy()  # -p para todas as ações
+            grad_logits[actions[i]] += 1.0  # +1 para a ação tomada
+            grad_logits *= advantages[i]     # Escala pela vantagem
             
-            # Atualização muito simplificada
-            self.policy.W3 += self.learning_rate * 0.01 * (
-                self.policy._tanh(self.policy._tanh(states[i:i+1] @ self.policy.W1 + self.policy.b1) 
-                                  @ self.policy.W2 + self.policy.b2).T @ grad.reshape(1, -1)
-            )
+            # Calcula ativações intermediárias
+            h1 = self.policy._tanh(states[i:i+1] @ self.policy.W1 + self.policy.b1)
+            h2 = self.policy._tanh(h1 @ self.policy.W2 + self.policy.b2)
+            
+            # Atualiza apenas a última camada (simplificação)
+            self.policy.W3 += self.learning_rate * 0.01 * h2.T @ grad_logits.reshape(1, -1)
+            self.policy.b3 += self.learning_rate * 0.01 * grad_logits
     
     def _simple_value_update(self, states: np.ndarray, returns: np.ndarray):
         """
-        Atualização simplificada da rede de valor usando MSE.
+        Atualização simplificada da rede de valor usando gradiente de MSE.
+        
+        Nota: Implementação didática que atualiza apenas a última camada.
         """
         values = self.value.forward(states)
+        
+        # Garante que values seja 1D
+        if values.ndim == 0:
+            values = np.array([values])
+        
         error = returns - values
         
-        # Gradiente simplificado
+        # Gradiente simplificado (apenas última camada)
         for i in range(len(states)):
             h1 = self.value._tanh(states[i:i+1] @ self.value.W1 + self.value.b1)
             h2 = self.value._tanh(h1 @ self.value.W2 + self.value.b2)
             
+            # ∂MSE/∂W3 = -2 * error * h2
             self.value.W3 += self.learning_rate * 0.1 * error[i] * h2.T
             self.value.b3 += self.learning_rate * 0.1 * error[i]
     

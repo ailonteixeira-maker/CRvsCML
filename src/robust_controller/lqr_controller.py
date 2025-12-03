@@ -63,9 +63,10 @@ class LQRController:
     
     def _solve_riccati(self, max_iter: int = 1000, tol: float = 1e-9) -> np.ndarray:
         """
-        Resolve a equação algébrica de Riccati pelo método iterativo.
+        Resolve a equação algébrica de Riccati pelo método iterativo (tempo discreto).
         
-        A'P + PA - PBR⁻¹B'P + Q = 0
+        Para sistemas em tempo discreto:
+        P = Q + A'PA - A'PB(R + B'PB)⁻¹B'PA
         
         Returns:
             P: Solução da equação de Riccati
@@ -76,11 +77,8 @@ class LQRController:
         # Chute inicial
         P = np.eye(n)
         
-        # Pré-computa R⁻¹B'
-        R_inv = np.linalg.inv(R)
-        BR_inv = B @ R_inv
-        
         for _ in range(max_iter):
+            # Equação de Riccati em tempo discreto
             P_new = Q + A.T @ P @ A - A.T @ P @ B @ np.linalg.inv(R + B.T @ P @ B) @ B.T @ P @ A
             
             if np.max(np.abs(P_new - P)) < tol:

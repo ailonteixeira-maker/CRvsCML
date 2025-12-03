@@ -41,7 +41,11 @@ class ReplayBuffer:
         Returns:
             Batch de (states, actions, rewards, next_states, dones)
         """
-        batch = random.sample(self.buffer, min(batch_size, len(self.buffer)))
+        # Amostragem com verificação de tamanho mínimo
+        sample_size = min(batch_size, len(self.buffer))
+        if sample_size == 0:
+            return None
+        batch = random.sample(list(self.buffer), sample_size)
         
         states = np.array([t[0] for t in batch])
         actions = np.array([t[1] for t in batch])
@@ -277,17 +281,26 @@ class DQNAgent:
             return None
         
         # Amostra batch
-        states, actions, rewards, next_states, dones = self.replay_buffer.sample(self.batch_size)
+        batch_result = self.replay_buffer.sample(self.batch_size)
+        if batch_result is None:
+            return None
+        states, actions, rewards, next_states, dones = batch_result
         
         # Calcula Q-targets
         current_q = self.q_network.forward(states)
         next_q = self.target_network.forward(next_states)
         
+        # Garante que os arrays sejam 2D
+        if current_q.ndim == 1:
+            current_q = current_q.reshape(1, -1)
+        if next_q.ndim == 1:
+            next_q = next_q.reshape(1, -1)
+        
         # Q-target = r + gamma * max_a' Q(s', a') * (1 - done)
         max_next_q = np.max(next_q, axis=1)
         q_targets = current_q.copy()
         
-        for i in range(self.batch_size):
+        for i in range(len(actions)):
             q_targets[i, actions[i]] = rewards[i] + self.gamma * max_next_q[i] * (1 - dones[i])
         
         # Atualiza Q-network
