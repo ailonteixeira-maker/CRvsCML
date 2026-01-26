@@ -1,0 +1,25 @@
+// Diagrama de Geração de Dados
+digraph {
+	nodesep=0.8 rankdir=LR splines=ortho
+	node [fillcolor=lightblue shape=box style="rounded,filled"]
+	CR [label="Controlador Robusto
+(CR)"]
+	Plant [label="Planta
+(Van der Pol)"]
+	Noise [label="Sinal de Exploração
+(Ruído Branco Filtrado)"]
+	node [fillcolor=gray90 shape=circle style=filled width=0.3]
+	Sum1 [label="Σ"]
+	Sum2 [label="Σ"]
+	node [shape=plaintext]
+	Disturbance [label="d(t)
+Perturbação"]
+	Sum1 -> Plant [label=" u(t) = u₁(t)+u₂(t) "]
+	CR -> Sum1 [label=" u₁(t) "]
+	Noise -> Sum1 [label=" u₂(t) "]
+	Plant -> CR [label=" Estado x(t) " headport=w tailport=e]
+	Disturbance -> Sum2
+	Sum2 -> Plant
+	Plant -> Output [label=" Saída y(t) " dir=none]
+	Output [label="" width=0]
+}
